@@ -1,0 +1,134 @@
+name: APK olustur
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Proje dosyalarini yaz
+        run: |
+          mkdir -p app/src/main/java/com/ornek/yaris3d app/src/main/assets
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.7.3' }
+          android {
+              namespace 'com.ornek.yaris3d'
+              compileSdk 35
+              defaultConfig {
+                  applicationId 'com.ornek.yaris3d'
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName '1.0'
+              }
+          }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application android:label="Sokak Yarisi 3D">
+              <activity android:name=".MainActivity" android:exported="true"
+                  android:screenOrientation="sensorLandscape"
+                  android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/java/com/ornek/yaris3d/MainActivity.java <<'EOF'
+          package com.ornek.yaris3d;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.webkit.WebView;
+          public class MainActivity extends Activity {
+              private WebView web;
+              @Override protected void onCreate(Bundle b) {
+                  super.onCreate(b);
+                  web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.loadUrl("file:///android_asset/index.html");
+                  setContentView(web);
+              }
+              @Override protected void onPause() { super.onPause(); web.onPause(); }
+              @Override protected void onResume() { super.onResume(); web.onResume(); }
+          }
+          EOF
+          cat > app/src/main/assets/index.html <<'EOF'
+          <!doctype html>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+          <style>html,body{margin:0;height:100%;overflow:hidden;background:#111;font:bold 18px sans-serif;color:#fff;user-select:none}
+          canvas{display:block}#bilgi{position:fixed;top:12px;width:100%;text-align:center;text-shadow:0 1px 4px #000}
+          button{position:fixed;bottom:16px;width:18%;height:72px;border:0;border-radius:14px;background:#0009;color:#fff;font:bold 20px sans-serif;touch-action:none}</style>
+          <div id="bilgi">Başlamak için GAZ’a bas</div>
+          <button id="sol" style="left:2%">◀</button><button id="sag" style="left:22%">▶</button>
+          <button id="nitro" style="right:42%">NİTRO</button><button id="fren" style="right:22%">FREN</button><button id="gaz" style="right:2%">GAZ</button>
+          <script src="three.min.js"></script>
+          <script>
+          const T=THREE,r=new T.WebGLRenderer({antialias:true});document.body.prepend(r.domElement);
+          const sahne=new T.Scene();sahne.background=new T.Color(0x1b2350);sahne.fog=new T.Fog(0x1b2350,60,260);
+          const kam=new T.PerspectiveCamera(65,1,.1,400);
+          sahne.add(new T.HemisphereLight(0xbfd4ff,0x333344,1));
+          const gunes=new T.DirectionalLight(0xffd9a0,.6);gunes.position.set(5,10,3);sahne.add(gunes);
+          function kutu(w,h,d,renk,x,y,z,ust){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:renk}));m.position.set(x,y,z);(ust||sahne).add(m);return m}
+          kutu(400,.1,600,0x1d3524,0,-.2,-200);kutu(14,.1,600,0x2b2b30,0,-.1,-200);
+          const akan=[];
+          for(let i=0;i<40;i++){const z=-i*8;for(const x of[-2.3,2.3])akan.push(kutu(.18,.02,3,0xffffff,x,0,z));}
+          for(let i=0;i<30;i++)for(const s of[-1,1]){const h=6+Math.random()*22,g=new T.Group();g.position.set(s*(15+Math.random()*6),0,-i*11);sahne.add(g);
+            kutu(7,h,8,[0x3a4470,0x59406b,0x2f5d6e][i%3],0,h/2,0,g);
+            for(let y=2;y<h-1;y+=3)kutu(.1,1,6,0xffe08a,-s*3.55,y,0,g).material.emissive.set(0x997a30);
+            akan.push(g)}
+          function araba(renk){const g=new T.Group();kutu(2,.55,4,renk,0,.65,0,g);kutu(1.7,.6,2,renk,0,1.2,.4,g);kutu(1.74,.4,1.7,0x101a2c,0,1.25,.4,g);
+            for(const x of[-1,1])for(const z of[-1.3,1.3])kutu(.35,.75,.75,0x0a0a0a,x,.38,z,g);
+            for(const x of[-.65,.65]){kutu(.45,.18,.05,0xff2222,x,.72,2.02,g).material.emissive.set(0xaa0000)}
+            sahne.add(g);return g}
+          const ben=araba(0xd81f2a);
+          const trafik=[0xeeeeee,0x2d6cdf,0xe0a100,0x23a06b,0x8844cc].map((c,i)=>{const a=araba(c);a.position.set((i%3-1)*4.6,0,-40-i*38);return a});
+          const bas={};for(const b of document.querySelectorAll('button')){b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);bas[b.id]=1;sesAc()};b.onpointerup=b.onpointercancel=()=>bas[b.id]=0}
+          let ac,osc,ses;
+          function sesAc(){if(ac){ac.resume();return}ac=new AudioContext();osc=ac.createOscillator();osc.type='sawtooth';const f=ac.createBiquadFilter();f.frequency.value=600;ses=ac.createGain();ses.gain.value=.12;osc.connect(f);f.connect(ses);ses.connect(ac.destination);osc.start()}
+          function boyut(){r.setSize(innerWidth,innerHeight);kam.aspect=innerWidth/innerHeight;kam.updateProjectionMatrix()}
+          onresize=boyut;boyut();
+          let hiz=0,yol=0,depo=100,once=0;
+          function dongu(z){
+            const dt=Math.min(.05,(z-once)/1000||0);once=z;
+            const n=bas.nitro&&depo>0;depo=Math.max(0,Math.min(100,depo+(n?-30:6)*dt));
+            hiz+=(n?60:bas.gaz?32:-14)*dt;if(bas.fren)hiz-=90*dt;
+            hiz=Math.max(0,Math.min(n?300:220,hiz));const v=hiz/3.6;yol+=v*dt;
+            const yon=(bas.sag?1:0)-(bas.sol?1:0);
+            ben.position.x=Math.max(-5.8,Math.min(5.8,ben.position.x+yon*9*dt*Math.min(1,hiz/50)));
+            ben.rotation.y=-yon*.12*Math.min(1,hiz/80);
+            for(const o of akan){o.position.z+=v*dt;if(o.position.z>16)o.position.z-=o.isGroup?330:320}
+            for(const a of trafik){a.position.z+=(v-16)*dt;
+              if(a.position.z>18||a.position.z<-220){a.position.z=a.position.z>0?-190:14;a.position.x=((Math.random()*3|0)-1)*4.6}
+              if(Math.abs(a.position.z)<3.9&&Math.abs(a.position.x-ben.position.x)<2){hiz*=.35;a.position.z=-190;navigator.vibrate&&navigator.vibrate(200)}}
+            kam.position.set(ben.position.x*.7,4.2,9);kam.lookAt(ben.position.x*.8,1,-8);
+            kam.fov=n?80:65;kam.updateProjectionMatrix();
+            if(ac){osc.frequency.value=45+(hiz%55)*1.6+hiz*.25;bilgi.textContent=(hiz|0)+' km/s  •  '+(yol|0)+' m  •  Nitro %'+(depo|0)}
+            r.render(sahne,kam);requestAnimationFrame(dongu)}
+          requestAnimationFrame(dongu);
+          </script>
+          EOF
+      - name: 3D kutuphanesini indir
+        run: curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js -o app/src/main/assets/three.min.js
+      - name: Derle
+        run: gradle :app:assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SokakYarisi3D-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
